@@ -1,0 +1,25 @@
+{
+  "name": "jyn-comparison-prototype",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:prototype": "tsc --noEmit && vite build --mode prototype"
+  },
+  "dependencies": {
+    "pixelmatch": "^8.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.3",
+    "sass": "^1.109.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}
