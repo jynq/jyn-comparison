@@ -63,6 +63,12 @@ export function Stage(props: {
 
   return (
     <div className={styles.stage} style={{ '--ratio': w / h } as CSSProperties}>
+      {props.view === 'slider' && (
+        <div className={styles.sides} aria-hidden>
+          <span>{text.slots.before}</span>
+          <span>{text.slots.after}</span>
+        </div>
+      )}
       <div className={styles.scroller} ref={box} tabIndex={0} role="region" aria-label={text.stage}>
         <div style={{ width: `${camera.zoom * 100}%` }}>
           <Overlay

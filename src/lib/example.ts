@@ -4,7 +4,7 @@ const W = 1200
 const H = 860
 const FONT = '"Space Grotesk Variable", sans-serif'
 
-function draw(scale: number, built: boolean): HTMLCanvasElement {
+export function draw(scale: number, built: boolean): HTMLCanvasElement {
   const canvas = makeCanvas(W * scale, H * scale)
   const c = canvas.getContext('2d')!
   c.scale(scale, scale)
@@ -27,8 +27,8 @@ function draw(scale: number, built: boolean): HTMLCanvasElement {
   text('Kawa palona', 64, 210, 68, 700, '#143d2c')
   text('w tym tygodniu', 64, 284, 68, 700, '#143d2c')
   text('Trzy ziarna, jedna paczka, dostawa we wtorek.', 64, 336, 20, 400, '#3d5a4c')
-  const by = built ? 376 : 372
-  box(64, by, 178, 54, 27, built ? '#1c6b48' : '#1f7a52')
+  const by = built ? 388 : 372
+  box(64, by, 178, 54, built ? 10 : 27, built ? '#14573a' : '#1f7a52')
   text('Kup teraz', 113, by + 34, 18, 600, '#ffffff')
 
   box(700, 120, 436, 330, 28, '#cfe3d6')
@@ -45,8 +45,8 @@ function draw(scale: number, built: boolean): HTMLCanvasElement {
 
   const cards = [
     ['Etiopia', 'jaśmin, brzoskwinia', '52 zł', '#f2c879'],
-    ['Kolumbia', 'karmel, jabłko', built ? '46 zł' : '48 zł', '#e39b7b'],
-    ['Brazylia', 'orzech, kakao', '39 zł', built ? '#abc3e0' : '#9cb7d9'],
+    ['Kolumbia', 'karmel, jabłko', built ? '64 zł' : '48 zł', '#e39b7b'],
+    ['Brazylia', 'orzech, kakao', '39 zł', built ? '#c9a3d4' : '#9cb7d9'],
   ]
   cards.forEach(([name, notes, price, color], i) => {
     const x = 64 + i * 365
@@ -54,7 +54,7 @@ function draw(scale: number, built: boolean): HTMLCanvasElement {
     box(x + 24, 544, 294, 120, 12, color)
     text(name, x + 24, 706, 24, 700, '#143d2c')
     text(notes, x + 24, 734, 16, 400, '#3d5a4c')
-    text(price, x + 24, 768, 18, 600, '#143d2c')
+    text(price, x + 228, 716, 34, 700, '#143d2c')
   })
   return canvas
 }

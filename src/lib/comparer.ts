@@ -71,7 +71,8 @@ function prepare(images: Omit<Job, 'sensitivity'>): { pixels: Pixels; prepared: 
     const ctx = context(canvas)
     ctx.fillStyle = '#fff'
     ctx.fillRect(0, 0, w, h)
-    ctx.imageSmoothingQuality = 'high'
+    // Safari sharpens at 'high' quality, which marks every letter as a difference.
+    ctx.imageSmoothingQuality = 'medium'
     ctx.drawImage(picture.source, at.x, at.y, at.w, at.h)
     return { canvas, data: ctx.getImageData(0, 0, w, h).data }
   }

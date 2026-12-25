@@ -1,12 +1,25 @@
 .stage {
   position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   background: var(--color-desk);
 }
 
+.sides {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  padding: 0.25rem 1rem;
+  background: var(--color-bg-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .scroller {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 
   &:focus-visible {
@@ -50,6 +63,7 @@
   }
 
   .scroller {
+    flex: none;
     height: clamp(12rem, 100vw / var(--ratio), 60dvh);
   }
 
