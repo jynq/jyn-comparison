@@ -24,6 +24,12 @@
   padding: 1rem 1rem 0.75rem;
 }
 
+.preferences {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .slots {
   grid-area: slots;
   padding: 0 1rem;

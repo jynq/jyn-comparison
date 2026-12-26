@@ -5,20 +5,20 @@ export type Theme = 'light' | 'dark'
 const STORAGE_KEY = 'jyn-theme'
 const REVEAL_MS = 450
 const listeners = new Set<() => void>()
+let latestTransition: ViewTransition | null = null
 
-const subscribe = (cb: () => void) => {
-  listeners.add(cb)
-  return () => listeners.delete(cb)
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
 }
 const getSnapshot = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
-const getServerSnapshot = (): Theme | null => null
 
 function applyTheme(next: Theme) {
   document.documentElement.dataset.theme = next
   try {
     localStorage.setItem(STORAGE_KEY, next)
   } catch {}
-  listeners.forEach((l) => l())
+  listeners.forEach((listener) => listener())
 }
 
 function revealFrom(origin: Element, update: () => void) {
@@ -30,6 +30,7 @@ function revealFrom(origin: Element, update: () => void) {
 
   root.dataset.themeSwitching = ''
   const transition = document.startViewTransition(() => flushSync(update))
+  latestTransition = transition
   transition.ready
     .then(() =>
       root.animate(
@@ -39,12 +40,12 @@ function revealFrom(origin: Element, update: () => void) {
     )
     .catch(() => {})
   transition.finished.finally(() => {
-    delete root.dataset.themeSwitching
+    if (transition === latestTransition) delete root.dataset.themeSwitching
   })
 }
 
 export function useTheme() {
-  const theme = useSyncExternalStore<Theme | null>(subscribe, getSnapshot, getServerSnapshot)
+  const theme = useSyncExternalStore(subscribe, getSnapshot)
 
   const toggle = useCallback((origin?: Element) => {
     const update = () => applyTheme(getSnapshot() === 'dark' ? 'light' : 'dark')

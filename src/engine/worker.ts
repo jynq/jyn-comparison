@@ -1,10 +1,10 @@
-import { compare, type Pixels } from './compare'
+import { compare, type Comparison, type Pixels } from './compare'
 
 export type Request = { pixels: Pixels | null; sensitivity: number }
-export type Response = { ok: true; result: ReturnType<typeof compare> } | { ok: false }
+export type Response = { ok: true; result: Comparison } | { ok: false }
 
 const scope = self as unknown as {
-  onmessage: (e: MessageEvent<Request>) => void
+  onmessage: (event: MessageEvent<Request>) => void
   postMessage: (message: Response, transfer?: Transferable[]) => void
 }
 let pixels: Pixels | null = null

@@ -1,32 +1,38 @@
 import type { Result } from './comparer'
-import { makeCanvas } from './pictures'
+import { getContext, makeCanvas } from './pictures'
 
 const COLOR = '#d6185f'
-const GAP = 5
-const DOT = 12
+const FRAME_GAP = 5
+const BADGE_RADIUS = 12
+const BADGE_OVERLAP = 4
 
 export async function annotate({ after, regions }: Pick<Result, 'after' | 'regions'>): Promise<Blob> {
   const canvas = makeCanvas(after.width, after.height)
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas is not available')
-  ctx.drawImage(after, 0, 0)
-  ctx.font = '700 13px system-ui, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.lineWidth = 2
-  for (const r of regions) {
-    ctx.strokeStyle = COLOR
-    ctx.strokeRect(r.x - GAP, r.y - GAP, r.w + 2 * GAP, r.h + 2 * GAP)
-    const x = Math.max(DOT + 1, r.x - GAP - DOT + 4)
-    const y = Math.max(DOT + 1, r.y - GAP - DOT + 4)
-    ctx.beginPath()
-    ctx.arc(x, y, DOT, 0, Math.PI * 2)
-    ctx.fillStyle = COLOR
-    ctx.fill()
-    ctx.strokeStyle = '#fff'
-    ctx.stroke()
-    ctx.fillStyle = '#fff'
-    ctx.fillText(String(r.id), x, y + 1)
+  const context = getContext(canvas)
+  context.drawImage(after, 0, 0)
+  context.font = '700 13px system-ui, sans-serif'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.lineWidth = 2
+  const badgeCenter = (edge: number) => Math.max(BADGE_RADIUS + 1, edge - FRAME_GAP - BADGE_RADIUS + BADGE_OVERLAP)
+  for (const region of regions) {
+    context.strokeStyle = COLOR
+    context.strokeRect(
+      region.x - FRAME_GAP,
+      region.y - FRAME_GAP,
+      region.width + 2 * FRAME_GAP,
+      region.height + 2 * FRAME_GAP,
+    )
+    const x = badgeCenter(region.x)
+    const y = badgeCenter(region.y)
+    context.beginPath()
+    context.arc(x, y, BADGE_RADIUS, 0, Math.PI * 2)
+    context.fillStyle = COLOR
+    context.fill()
+    context.strokeStyle = '#fff'
+    context.stroke()
+    context.fillStyle = '#fff'
+    context.fillText(String(region.id), x, y + 1)
   }
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Export failed')))),
