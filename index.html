@@ -3,18 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Przed i po: porównywarka projektu i strony</title>
-    <meta
-      name="description"
-      content="Sprawdź, czy gotowa strona wygląda tak jak projekt. Suwak, nakładka i mapa różnic, wszystko w przeglądarce."
-    />
+    <title>%TITLE%</title>
+    <meta name="description" content="%DESCRIPTION%" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       ;(function () {
         var saved = null
         try {
           saved = localStorage.getItem('jyn-theme')
-        } catch (e) {}
+        } catch {}
         var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
         document.documentElement.dataset.theme = dark ? 'dark' : 'light'
       })()

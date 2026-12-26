@@ -1,22 +1,17 @@
-import { differences, percent, text } from '../lib/text'
+import { useLanguage } from '../hooks/useLanguage'
+import { percent } from '../i18n/format'
 import styles from './Summary.module.scss'
 
-export function Summary(props: {
-  score: number
-  total: number
-  working: boolean
-  overlapping: boolean
-  notes: string[]
-}) {
+export function Summary(props: { score: number; total: number; working: boolean; notes: string[] }) {
+  const { language, text } = useLanguage()
   return (
     <section>
       <div className={styles.result} role="status" aria-busy={props.working}>
         <p className={styles.score}>
-          {percent(props.score)} <small>{text.score}</small>
+          {percent(props.score, language)} <small>{text.score}</small>
         </p>
-        <p>{props.working ? text.working : differences(props.total)}</p>
+        <p>{props.working ? text.working : text.differences(props.total)}</p>
       </div>
-      <p className={styles.note}>{props.overlapping ? text.caveat : text.noOverlap}</p>
       {props.notes.map((note) => (
         <p key={note} className={styles.note}>
           {note}

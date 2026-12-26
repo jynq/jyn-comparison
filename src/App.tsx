@@ -2,100 +2,97 @@ import { useState } from 'react'
 import styles from './App.module.scss'
 import { Button } from './components/Button'
 import { DifferenceList } from './components/DifferenceList'
-import { Brand, ThemeToggle } from './components/Header'
+import { Brand, LanguageSwitch, ThemeToggle } from './components/Header'
 import { Settings } from './components/Settings'
 import { Slots } from './components/Slots'
 import { Stage, type Focus } from './components/Stage'
 import { Summary } from './components/Summary'
-import { Toolbar } from './components/Toolbar'
+import { Toolbar, type View } from './components/Toolbar'
 import { useComparison } from './hooks/useComparison'
 import { useFileDrop } from './hooks/useFileDrop'
+import { setLanguage, useLanguage } from './hooks/useLanguage'
+import { usePictures } from './hooks/usePictures'
+import { messages, type Language } from './i18n'
+import { notes } from './i18n/format'
 import { annotate, save } from './lib/annotate'
-import { loadExample } from './lib/example'
-import { slotsFor } from './lib/intake'
-import { readPicture, type Picture } from './lib/pictures'
-import { notes, text, type Slot, type View } from './lib/text'
 
-type Pictures = Record<Slot, Picture | null>
-const NONE: Pictures = { before: null, after: null }
+const NO_SHIFT = { x: 0, y: 0 }
 const SENSITIVITY = 30
 const LOSSY_SENSITIVITY = 5
 
 export function App() {
-  const [pictures, setPictures] = useState(NONE)
-  const [shift, setShift] = useState({ dx: 0, dy: 0 })
+  const { language, text } = useLanguage()
+  const [shift, setShift] = useState(NO_SHIFT)
   const [chosenSensitivity, setChosenSensitivity] = useState<number | null>(null)
   const [view, setView] = useState<View>('slider')
   const [opacity, setOpacity] = useState(50)
   const [marks, setMarks] = useState(true)
-  const [focus, setFocus] = useState<Focus | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [latestFocus, setLatestFocus] = useState<Focus | null>(null)
+  const [downloadFailed, setDownloadFailed] = useState(false)
 
+  const { pictures, unreadable, addFiles, showExample, clear } = usePictures(() => {
+    setShift(NO_SHIFT)
+    setDownloadFailed(false)
+  })
   const { before, after } = pictures
   const lossy = Boolean(before?.lossy || after?.lossy)
   const sensitivity = chosenSensitivity ?? (lossy ? LOSSY_SENSITIVITY : SENSITIVITY)
-  const { result, working, failed } = useComparison(before, after, { ...shift, sensitivity })
+  const { result, working, failed } = useComparison(pictures, shift, sensitivity)
+  const focus = latestFocus && result?.regions.includes(latestFocus.region) ? latestFocus : null
+  const overlapping = Boolean(result?.layout.overlap.width && result.layout.overlap.height)
 
-  const show = (change: (previous: Pictures) => Pictures) => {
-    setPictures(change)
-    setShift({ dx: 0, dy: 0 })
-    setFocus(null)
-  }
-
-  const addFiles = async (files: File[], target: Slot | null) => {
-    const own = (picture: Picture | null) => (picture?.example ? null : picture)
-    const slots = slotsFor(files.length, target, { before: Boolean(own(before)), after: Boolean(own(after)) })
-    if (!slots.length) return
-    const loaded = await Promise.allSettled(slots.map((_, i) => readPicture(files[i])))
-    const added: Partial<Pictures> = {}
-    let unreadable: string | null = null
-    loaded.forEach((outcome, i) => {
-      if (outcome.status === 'fulfilled') added[slots[i]] = outcome.value
-      else unreadable ??= text.unreadable(files[i].name)
-    })
-    setError(unreadable)
-    if (Object.keys(added).length) show((old) => ({ before: own(old.before), after: own(old.after), ...added }))
-  }
-
-  const startExample = async () => {
-    const [design, page] = await loadExample()
-    setError(null)
+  const startExample = (content = text.example) => {
     setChosenSensitivity(null)
-    show(() => ({ before: design, after: page }))
+    showExample(content)
   }
 
-  const clear = () => {
-    setError(null)
-    setChosenSensitivity(null)
-    show(() => NONE)
+  const changeLanguage = (next: Language) => {
+    setLanguage(next)
+    if (before?.example) startExample(messages[next].example)
   }
 
   const download = async () => {
     if (!result) return
+    setDownloadFailed(false)
     try {
-      save(await annotate(result), 'roznice.png')
+      save(await annotate(result), text.downloadName)
     } catch {
-      setError(text.downloadFailed)
+      setDownloadFailed(true)
     }
   }
 
-  const dragging = useFileDrop(addFiles)
   const select = (id: number) => {
-    const region = result?.regions.find((r) => r.id === id)
-    if (region) setFocus({ region })
+    const region = result?.regions.find((candidate) => candidate.id === id)
+    if (region) setLatestFocus({ region })
   }
-  const message = error ?? (failed ? text.failed : null)
+
+  const dragging = useFileDrop(addFiles)
+  const message =
+    (unreadable !== null && text.unreadable(unreadable)) ||
+    (downloadFailed && text.downloadFailed) ||
+    (failed && text.failed)
   const missing = before ? 'after' : after ? 'before' : null
 
   return (
     <div className={styles.app} data-ready={result ? '' : undefined}>
       <header className={styles.top}>
         <Brand />
-        <ThemeToggle />
+        <div className={styles.preferences}>
+          <LanguageSwitch onChange={changeLanguage} />
+          <ThemeToggle />
+        </div>
       </header>
 
       <div className={styles.slots}>
-        <Slots pictures={pictures} dragging={dragging} onFiles={addFiles} onClear={clear} />
+        <Slots
+          pictures={pictures}
+          dragging={dragging}
+          onFiles={addFiles}
+          onClear={() => {
+            setChosenSensitivity(null)
+            clear()
+          }}
+        />
         {message && (
           <p className={styles.error} role="alert">
             {message}
@@ -122,8 +119,8 @@ export function App() {
             <h1>{text.title}</h1>
             <p>{working ? text.working : missing ? text.waiting[missing] : text.intro}</p>
             {!missing && (
-              <Button primary onClick={startExample}>
-                {text.example}
+              <Button primary onClick={() => startExample()}>
+                {text.showExample}
               </Button>
             )}
             <p className={styles.privacy}>{text.privacy}</p>
@@ -137,21 +134,19 @@ export function App() {
             score={result.score}
             total={result.total}
             working={working}
-            overlapping={result.layout.overlap.w > 0 && result.layout.overlap.h > 0}
-            notes={notes(result.layout, lossy)}
+            notes={[...(overlapping ? [text.caveat] : []), ...notes(result.layout, lossy, language)]}
           />
-          <DifferenceList result={result} selected={focus?.region.id ?? null} onSelect={select} />
+          <DifferenceList
+            result={result}
+            emptyText={overlapping ? text.noDifferences : text.noOverlap}
+            selected={focus?.region.id ?? null}
+            onSelect={select}
+          />
           <Settings
             sensitivity={sensitivity}
-            onSensitivity={(value) => {
-              setFocus(null)
-              setChosenSensitivity(value)
-            }}
+            onSensitivity={setChosenSensitivity}
             shift={shift}
-            onShift={(value) => {
-              setFocus(null)
-              setShift(value)
-            }}
+            onShift={setShift}
             onDownload={download}
           />
         </aside>

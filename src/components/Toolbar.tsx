@@ -1,7 +1,9 @@
 import { useId } from 'react'
-import { text, type View } from '../lib/text'
+import { useLanguage } from '../hooks/useLanguage'
 import { Range } from './Range'
 import styles from './Toolbar.module.scss'
+
+export type View = 'slider' | 'overlay' | 'map'
 
 const VIEWS: View[] = ['slider', 'overlay', 'map']
 
@@ -13,6 +15,7 @@ export function Toolbar(props: {
   marks: boolean
   onMarks: (value: boolean) => void
 }) {
+  const { text } = useLanguage()
   const name = useId()
   return (
     <div className={styles.toolbar}>
@@ -26,7 +29,7 @@ export function Toolbar(props: {
         ))}
       </fieldset>
       <label className={styles.marks}>
-        <input type="checkbox" checked={props.marks} onChange={(e) => props.onMarks(e.target.checked)} />
+        <input type="checkbox" checked={props.marks} onChange={(event) => props.onMarks(event.target.checked)} />
         {text.marks}
       </label>
       {props.view === 'overlay' && (

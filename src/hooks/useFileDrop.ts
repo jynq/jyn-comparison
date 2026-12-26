@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import type { Slot } from '../lib/text'
+import type { Slot } from '../lib/pictures'
 
 export function useFileDrop(onFiles: (files: File[], target: Slot | null) => void) {
   const [dragging, setDragging] = useState(false)
@@ -8,33 +8,34 @@ export function useFileDrop(onFiles: (files: File[], target: Slot | null) => voi
   useEffect(() => {
     const listeners = new AbortController()
     const { signal } = listeners
-    const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files')
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files')
 
     window.addEventListener(
       'dragover',
-      (e) => {
-        if (!hasFiles(e)) return
-        e.preventDefault()
+      (event) => {
+        if (!hasFiles(event)) return
+        event.preventDefault()
         setDragging(true)
       },
       { signal },
     )
-    window.addEventListener('dragleave', (e) => !e.relatedTarget && setDragging(false), { signal })
+    window.addEventListener('dragleave', (event) => !event.relatedTarget && setDragging(false), { signal })
     window.addEventListener(
       'drop',
-      (e) => {
-        if (!hasFiles(e)) return
-        e.preventDefault()
+      (event) => {
+        if (!hasFiles(event)) return
+        event.preventDefault()
         setDragging(false)
-        const slot = (e.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot
-        receive([...e.dataTransfer!.files], (slot as Slot | undefined) ?? null)
+        const slot =
+          event.target instanceof Element ? event.target.closest<HTMLElement>('[data-slot]')?.dataset.slot : undefined
+        receive([...event.dataTransfer!.files], (slot as Slot | undefined) ?? null)
       },
       { signal },
     )
     window.addEventListener(
       'paste',
-      (e) => {
-        const files = [...(e.clipboardData?.files ?? [])].filter((file) => file.type.startsWith('image/'))
+      (event) => {
+        const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith('image/'))
         if (files.length) receive(files, null)
       },
       { signal },

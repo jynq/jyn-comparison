@@ -1,19 +1,19 @@
-import type { Pixels, Region } from '../engine/compare'
+import type { Comparison, Pixels, Rect } from '../engine/compare'
 import type { Request, Response } from '../engine/worker'
-import { layout, type Layout } from './layout'
-import { makeCanvas, type Picture } from './pictures'
+import { layout, type Layout, type Shift } from './layout'
+import { getContext, makeCanvas, type Picture } from './pictures'
+import { scaleDown } from './scaleDown'
 
-export type Job = { before: Picture; after: Picture; dx: number; dy: number; sensitivity: number }
-export type Result = {
+type Images = { before: Picture; after: Picture; shift: Shift }
+export type Job = Images & { sensitivity: number }
+export type Result = Omit<Comparison, 'mask'> & {
   before: HTMLCanvasElement
   after: HTMLCanvasElement
   mask: HTMLCanvasElement
   layout: Layout
-  regions: Region[]
-  total: number
-  score: number
 }
-type Prepared = Pick<Job, 'before' | 'after' | 'dx' | 'dy'> & {
+type Prepared = {
+  images: Images
   layout: Layout
   canvases: Pick<Result, 'before' | 'after'>
 }
@@ -23,17 +23,17 @@ export function createComparer() {
   let prepared: Prepared | null = null
 
   const ask = (request: Request) =>
-    new Promise<Extract<Response, { ok: true }>['result']>((resolve, reject) => {
+    new Promise<Comparison>((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<Response>) =>
         data.ok ? resolve(data.result) : reject(new Error('Comparison failed'))
       worker.onerror = () => reject(new Error('Worker failed'))
-      worker.postMessage(request, request.pixels ? [request.pixels.a.buffer, request.pixels.b.buffer] : [])
+      worker.postMessage(request, request.pixels ? [request.pixels.before.buffer, request.pixels.after.buffer] : [])
     })
 
   return {
     async run({ sensitivity, ...images }: Job): Promise<Result> {
       let pixels: Pixels | null = null
-      if (!prepared || !sameImages(prepared, images)) {
+      if (!prepared || !sameImages(prepared.images, images)) {
         prepared = null
         const fresh = prepare(images)
         pixels = fresh.pixels
@@ -42,8 +42,8 @@ export function createComparer() {
       const { layout: fit, canvases } = prepared
       try {
         const { mask, ...found } = await ask({ pixels, sensitivity })
-        const maskCanvas = makeCanvas(fit.w, fit.h)
-        context(maskCanvas).putImageData(new ImageData(mask, fit.w, fit.h), 0, 0)
+        const maskCanvas = makeCanvas(fit.width, fit.height)
+        getContext(maskCanvas).putImageData(new ImageData(mask, fit.width, fit.height), 0, 0)
         return { ...canvases, mask: maskCanvas, layout: fit, ...found }
       } catch (error) {
         prepared = null
@@ -54,32 +54,42 @@ export function createComparer() {
   }
 }
 
-const sameImages = (p: Prepared, job: Omit<Job, 'sensitivity'>) =>
-  p.before === job.before && p.after === job.after && p.dx === job.dx && p.dy === job.dy
+const sameImages = (first: Images, second: Images) =>
+  first.before === second.before &&
+  first.after === second.after &&
+  first.shift.x === second.shift.x &&
+  first.shift.y === second.shift.y
 
-function context(canvas: HTMLCanvasElement) {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) throw new Error('Canvas is not available')
-  return ctx
+function prepare(images: Images): { pixels: Pixels; prepared: Prepared } {
+  const fit = layout(images.before, images.after, images.shift)
+  const { width, height, overlap } = fit
+  const draw = (picture: Picture, place: Rect) => {
+    const canvas = makeCanvas(width, height)
+    const context = getContext(canvas, { willReadFrequently: true })
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, width, height)
+    if (picture.width === place.width) context.drawImage(picture.source, place.x, place.y)
+    else drawScaled(context, picture, place)
+    return { canvas, data: context.getImageData(0, 0, width, height).data }
+  }
+  const before = draw(images.before, fit.before)
+  const after = draw(images.after, fit.after)
+  return {
+    pixels: { before: before.data, after: after.data, width, height, overlap },
+    prepared: { images, layout: fit, canvases: { before: before.canvas, after: after.canvas } },
+  }
 }
 
-function prepare(images: Omit<Job, 'sensitivity'>): { pixels: Pixels; prepared: Prepared } {
-  const fit = layout(images.before, images.after, images.dx, images.dy)
-  const { w, h, overlap } = fit
-  const draw = (picture: Picture, at: Layout['a']) => {
-    const canvas = makeCanvas(w, h)
-    const ctx = context(canvas)
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(0, 0, w, h)
-    // Safari sharpens at 'high' quality, which marks every letter as a difference.
-    ctx.imageSmoothingQuality = 'medium'
-    ctx.drawImage(picture.source, at.x, at.y, at.w, at.h)
-    return { canvas, data: ctx.getImageData(0, 0, w, h).data }
-  }
-  const before = draw(images.before, fit.a)
-  const after = draw(images.after, fit.b)
-  return {
-    pixels: { a: before.data, b: after.data, w, h, overlap },
-    prepared: { ...images, layout: fit, canvases: { before: before.canvas, after: after.canvas } },
-  }
+function drawScaled(context: CanvasRenderingContext2D, picture: Picture, place: Rect) {
+  const top = Math.max(0, -place.y)
+  const bottom = Math.min(place.height, context.canvas.height - place.y)
+  if (bottom <= top) return
+  const data = scaleDown(picture, place.width, { top, height: bottom - top }, (rows) => {
+    const strip = getContext(makeCanvas(picture.width, rows.height), { willReadFrequently: true })
+    strip.fillStyle = '#fff'
+    strip.fillRect(0, 0, picture.width, rows.height)
+    strip.drawImage(picture.source, 0, -rows.top)
+    return strip.getImageData(0, 0, picture.width, rows.height).data
+  })
+  context.putImageData(new ImageData(data, place.width, bottom - top), place.x, place.y + top)
 }

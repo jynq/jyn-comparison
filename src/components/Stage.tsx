@@ -1,18 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Region } from '../engine/compare'
+import { useLanguage } from '../hooks/useLanguage'
 import type { Result } from '../lib/comparer'
-import { text, type View } from '../lib/text'
 import { Overlay } from './Overlay'
 import styles from './Stage.module.scss'
+import type { View } from './Toolbar'
 
 export type Focus = { region: Region }
 type Camera = { zoom: number; x: number; y: number }
 
-const FIT: Camera = { zoom: 1, x: 0.5, y: 0 }
-const STEP = 1.5
+const WHOLE_IMAGE: Camera = { zoom: 1, x: 0.5, y: 0 }
+const ZOOM_STEP = 1.5
 const MAX_ZOOM = 12
 const MAX_PIXEL_SIZE = 4
-const MARGIN = 80
+const FOCUS_MARGIN = 80
 
 export function Stage(props: {
   result: Result
@@ -22,54 +23,55 @@ export function Stage(props: {
   focus: Focus | null
   onSelect: (id: number) => void
 }) {
+  const { text } = useLanguage()
   const { result, focus } = props
-  const { w, h } = result.layout
-  const box = useRef<HTMLDivElement>(null)
-  const [camera, setCamera] = useState(FIT)
+  const { width, height } = result.layout
+  const scroller = useRef<HTMLDivElement>(null)
+  const [camera, setCamera] = useState(WHOLE_IMAGE)
   const [split, setSplit] = useState(50)
 
   useLayoutEffect(() => {
-    const el = box.current!
-    el.scrollTo({
-      left: camera.x * el.scrollWidth - el.clientWidth / 2,
-      top: camera.y * el.scrollHeight - el.clientHeight / 2,
+    const element = scroller.current!
+    element.scrollTo({
+      left: camera.x * element.scrollWidth - element.clientWidth / 2,
+      top: camera.y * element.scrollHeight - element.clientHeight / 2,
     })
   }, [camera])
 
   useEffect(() => {
     if (!focus) return
-    const el = box.current!
+    const element = scroller.current!
     const { region } = focus
-    const fit = el.clientWidth / w
+    const fit = element.clientWidth / width
     const zoom = Math.min(
-      w / (region.w + 2 * MARGIN),
-      el.clientHeight / fit / (region.h + 2 * MARGIN),
+      width / (region.width + 2 * FOCUS_MARGIN),
+      element.clientHeight / fit / (region.height + 2 * FOCUS_MARGIN),
       MAX_PIXEL_SIZE / fit,
     )
-    const x = (region.x + region.w / 2) / w
-    setCamera({ zoom: Math.max(1, Math.min(MAX_ZOOM, zoom)), x, y: (region.y + region.h / 2) / h })
+    const x = (region.x + region.width / 2) / width
+    setCamera({ zoom: Math.max(1, Math.min(MAX_ZOOM, zoom)), x, y: (region.y + region.height / 2) / height })
     setSplit(x * 100)
-    el.scrollIntoView({ block: 'nearest' })
-  }, [focus, w, h])
+    element.scrollIntoView({ block: 'nearest' })
+  }, [focus, width, height])
 
   const zoomBy = (factor: number) => {
-    const el = box.current!
+    const element = scroller.current!
     setCamera(({ zoom }) => ({
       zoom: Math.max(1, Math.min(MAX_ZOOM, zoom * factor)),
-      x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth,
-      y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight,
+      x: (element.scrollLeft + element.clientWidth / 2) / element.scrollWidth,
+      y: (element.scrollTop + element.clientHeight / 2) / element.scrollHeight,
     }))
   }
 
   return (
-    <div className={styles.stage} style={{ '--ratio': w / h } as CSSProperties}>
+    <div className={styles.stage} style={{ '--ratio': width / height } as CSSProperties}>
       {props.view === 'slider' && (
         <div className={styles.sides} aria-hidden>
           <span>{text.slots.before}</span>
           <span>{text.slots.after}</span>
         </div>
       )}
-      <div className={styles.scroller} ref={box} tabIndex={0} role="region" aria-label={text.stage}>
+      <div className={styles.scroller} ref={scroller} tabIndex={0} role="region" aria-label={text.stage}>
         <div style={{ width: `${camera.zoom * 100}%` }}>
           <Overlay
             result={result}
@@ -84,19 +86,19 @@ export function Stage(props: {
         </div>
       </div>
       <div className={styles.zoom}>
-        <button type="button" aria-label={text.zoomOut} onClick={() => zoomBy(1 / STEP)}>
+        <button type="button" aria-label={text.zoomOut} onClick={() => zoomBy(1 / ZOOM_STEP)}>
           −
         </button>
         <button
           type="button"
           onClick={() => {
-            setCamera({ ...FIT })
+            setCamera({ ...WHOLE_IMAGE })
             setSplit(50)
           }}
         >
           {text.fit}
         </button>
-        <button type="button" aria-label={text.zoomIn} onClick={() => zoomBy(STEP)}>
+        <button type="button" aria-label={text.zoomIn} onClick={() => zoomBy(ZOOM_STEP)}>
           +
         </button>
       </div>

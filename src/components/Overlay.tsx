@@ -1,10 +1,21 @@
-import type { PointerEvent } from 'react'
+import type { CSSProperties, PointerEvent } from 'react'
+import type { Region } from '../engine/compare'
+import { useLanguage } from '../hooks/useLanguage'
 import type { Result } from '../lib/comparer'
-import { text, type View } from '../lib/text'
+import type { Layout } from '../lib/layout'
 import { Bitmap } from './Bitmap'
 import styles from './Overlay.module.scss'
+import type { View } from './Toolbar'
 
-const GAP = 5
+const FRAME_GAP = 5
+
+const frame = (region: Region, { width, height }: Layout) =>
+  ({
+    '--left': (region.x - FRAME_GAP) / width,
+    '--top': (region.y - FRAME_GAP) / height,
+    '--width': (region.width + 2 * FRAME_GAP) / width,
+    '--height': (region.height + 2 * FRAME_GAP) / height,
+  }) as CSSProperties
 
 export function Overlay(props: {
   result: Result
@@ -16,22 +27,25 @@ export function Overlay(props: {
   selected: number | null
   onSelect: (id: number) => void
 }) {
+  const { text } = useLanguage()
   const { result, view, split } = props
-  const { w, h } = result.layout
+  const { width, height } = result.layout
 
-  const drag = (e: PointerEvent<HTMLDivElement>) => {
-    if (view !== 'slider' || (e.target as Element).closest('button')) return
-    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId)
-    else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-    const box = e.currentTarget.getBoundingClientRect()
-    props.onSplit(Math.max(0, Math.min(100, ((e.clientX - box.left) / box.width) * 100)))
+  const drag = (event: PointerEvent<HTMLDivElement>) => {
+    if (view !== 'slider' || (event.target as Element).closest('button')) return
+    if (event.type === 'pointerdown') {
+      if (event.button !== 0) return
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } else if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const box = event.currentTarget.getBoundingClientRect()
+    props.onSplit(Math.max(0, Math.min(100, ((event.clientX - box.left) / box.width) * 100)))
   }
 
   return (
     <div
       className={styles.overlay}
       data-view={view}
-      style={{ aspectRatio: `${w} / ${h}` }}
+      style={{ aspectRatio: `${width} / ${height}` }}
       onPointerDown={drag}
       onPointerMove={drag}
     >
@@ -50,22 +64,17 @@ export function Overlay(props: {
       {view === 'map' && <Bitmap source={result.mask} />}
 
       {props.marks &&
-        result.regions.map((r) => (
+        result.regions.map((region) => (
           <button
-            key={r.id}
+            key={region.id}
             type="button"
             className={styles.mark}
-            aria-label={text.difference(r.id)}
-            aria-pressed={props.selected === r.id}
-            style={{
-              left: `${((r.x - GAP) / w) * 100}%`,
-              top: `${((r.y - GAP) / h) * 100}%`,
-              width: `${((r.w + 2 * GAP) / w) * 100}%`,
-              height: `${((r.h + 2 * GAP) / h) * 100}%`,
-            }}
-            onClick={() => props.onSelect(r.id)}
+            aria-label={text.difference(region.id)}
+            aria-pressed={props.selected === region.id}
+            style={frame(region, result.layout)}
+            onClick={() => props.onSelect(region.id)}
           >
-            <span>{r.id}</span>
+            <span>{region.id}</span>
           </button>
         ))}
 
@@ -75,7 +84,7 @@ export function Overlay(props: {
             type="range"
             aria-label={text.split}
             value={Math.round(split)}
-            onChange={(e) => props.onSplit(e.target.valueAsNumber)}
+            onChange={(event) => props.onSplit(event.target.valueAsNumber)}
           />
           <span className={styles.handle} aria-hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">

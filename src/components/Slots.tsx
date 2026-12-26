@@ -1,15 +1,16 @@
-import type { Picture } from '../lib/pictures'
-import { text, type Slot } from '../lib/text'
+import { useLanguage } from '../hooks/useLanguage'
+import type { Pictures, Slot } from '../lib/pictures'
 import styles from './Slots.module.scss'
 
 const SLOTS: Slot[] = ['before', 'after']
 
 export function Slots(props: {
-  pictures: Record<Slot, Picture | null>
+  pictures: Pictures
   dragging: boolean
   onFiles: (files: File[], target: Slot) => void
   onClear: () => void
 }) {
+  const { text } = useLanguage()
   const { pictures, dragging } = props
   return (
     <>
@@ -20,9 +21,9 @@ export function Slots(props: {
               className="visually-hidden"
               type="file"
               accept="image/*"
-              onChange={(e) => {
-                props.onFiles([...(e.target.files ?? [])], slot)
-                e.target.value = ''
+              onChange={(event) => {
+                props.onFiles([...(event.target.files ?? [])], slot)
+                event.target.value = ''
               }}
             />
             <strong>{text.slots[slot]}</strong>
