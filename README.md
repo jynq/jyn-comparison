@@ -1,7 +1,7 @@
-# Przed i po
+# Before and after
 
-Porównywarka projektu i gotowej strony. Pokazuje różnice suwakiem, nakładką i mapą, a potem wypisuje je na liście.
-Obrazy nie opuszczają przeglądarki.
+Compares a design with the finished page. Shows the differences with a slider, an overlay and a map, then lists them.
+The images never leave the browser. The interface is available in Polish and English.
 
 ```bash
 npm install

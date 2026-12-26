@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createComparer, type Job, type Result } from '../lib/comparer'
 import { latestOnly } from '../lib/latest'
-import type { Picture } from '../lib/pictures'
+import type { Shift } from '../lib/layout'
+import type { Pictures } from '../lib/pictures'
 
-type Settings = { dx: number; dy: number; sensitivity: number }
 type Outcome = { job: Job; result: Result | null }
 
-export function useComparison(before: Picture | null, after: Picture | null, { dx, dy, sensitivity }: Settings) {
+export function useComparison({ before, after }: Pictures, shift: Shift, sensitivity: number) {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const queue = useRef<ReturnType<typeof latestOnly<Job, Outcome>> | null>(null)
   const job = useMemo(
-    () => (before && after ? { before, after, dx, dy, sensitivity } : null),
-    [before, after, dx, dy, sensitivity],
+    () => (before && after ? { before, after, shift, sensitivity } : null),
+    [before, after, shift, sensitivity],
   )
 
   useEffect(() => {

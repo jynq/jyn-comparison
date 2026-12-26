@@ -1,8 +1,10 @@
+import { useLanguage } from '../hooks/useLanguage'
 import { useTheme } from '../hooks/useTheme'
-import { text } from '../lib/text'
+import { LANGUAGES, type Language } from '../i18n'
 import styles from './Header.module.scss'
 
 export function Brand() {
+  const { text } = useLanguage()
   return (
     <a className={styles.brand} href="https://jyn.com.pl" aria-label={text.home}>
       <span>&lt;</span>JYN<span>/&gt;</span>
@@ -10,7 +12,27 @@ export function Brand() {
   )
 }
 
+export function LanguageSwitch(props: { onChange: (language: Language) => void }) {
+  const { language, text } = useLanguage()
+  return (
+    <div className={styles.languages} role="group" aria-label={text.language}>
+      {LANGUAGES.map((code) => (
+        <button
+          key={code}
+          type="button"
+          lang={code}
+          aria-pressed={code === language}
+          onClick={() => props.onChange(code)}
+        >
+          {code.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function ThemeToggle() {
+  const { text } = useLanguage()
   const { theme, toggle } = useTheme()
   const label = theme === 'dark' ? text.toLight : text.toDark
   return (
@@ -19,7 +41,7 @@ export function ThemeToggle() {
       className={styles.toggle}
       aria-label={label}
       title={label}
-      onClick={(e) => toggle(e.currentTarget)}
+      onClick={(event) => toggle(event.currentTarget)}
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
         {theme === 'dark' ? (

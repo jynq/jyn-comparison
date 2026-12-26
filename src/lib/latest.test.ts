@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { latestOnly } from './latest'
 
 function setup() {
-  const pending: { job: number; resolve: (r: string) => void }[] = []
+  const pending: { job: number; resolve: (result: string) => void }[] = []
   const work = vi.fn((job: number) => new Promise<string>((resolve) => pending.push({ job, resolve })))
   const done = vi.fn()
-  const flush = () => new Promise((r) => setTimeout(r))
+  const flush = () => new Promise((resolve) => setTimeout(resolve))
   return { queue: latestOnly(work, done), pending, work, done, flush }
 }
 

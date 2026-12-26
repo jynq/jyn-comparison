@@ -1,66 +1,68 @@
-import { makeCanvas, type Picture } from './pictures'
+import type { Messages } from '../i18n'
+import { getContext, makeCanvas, type Picture } from './pictures'
 
-const W = 1200
-const H = 860
+const WIDTH = 1200
+const HEIGHT = 860
 const FONT = '"Space Grotesk Variable", sans-serif'
+const DARK_GREEN = '#143d2c'
+const MUTED_GREEN = '#3d5a4c'
+const LIGHT_GREEN = '#cfe3d6'
 
-export function draw(scale: number, built: boolean): HTMLCanvasElement {
-  const canvas = makeCanvas(W * scale, H * scale)
-  const c = canvas.getContext('2d')!
-  c.scale(scale, scale)
-  const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
-    c.fillStyle = fill
-    c.beginPath()
-    c.roundRect(x, y, w, h, r)
-    c.fill()
+export function draw(content: Messages['example'], scale: number, built: boolean): HTMLCanvasElement {
+  const canvas = makeCanvas(WIDTH * scale, HEIGHT * scale)
+  const context = getContext(canvas)
+  context.scale(scale, scale)
+  const box = (x: number, y: number, width: number, height: number, radius: number, fill: string) => {
+    context.fillStyle = fill
+    context.beginPath()
+    context.roundRect(x, y, width, height, radius)
+    context.fill()
   }
-  const text = (s: string, x: number, y: number, size: number, weight: number, fill: string) => {
-    c.font = `${weight} ${size}px ${FONT}`
-    c.fillStyle = fill
-    c.fillText(s, x, y)
+  const write = (words: string, x: number, y: number, size: number, weight: number, fill: string) => {
+    context.font = `${weight} ${size}px ${FONT}`
+    context.fillStyle = fill
+    context.fillText(words, x, y)
   }
-  c.fillStyle = '#f3f7f4'
-  c.fillRect(0, 0, W, H)
-  text('Ziarno', 64, 58, 26, 700, '#143d2c')
-  ;['Kawy', 'Subskrypcja', 'Palarnia', 'Kontakt'].forEach((s, i) => text(s, 720 + i * 112, 56, 16, 500, '#3d5a4c'))
+  context.fillStyle = '#f3f7f4'
+  context.fillRect(0, 0, WIDTH, HEIGHT)
+  write(content.brand, 64, 58, 26, 700, DARK_GREEN)
+  content.menu.forEach((item, index) => write(item, 720 + index * 112, 56, 16, 500, MUTED_GREEN))
 
-  text('Kawa palona', 64, 210, 68, 700, '#143d2c')
-  text('w tym tygodniu', 64, 284, 68, 700, '#143d2c')
-  text('Trzy ziarna, jedna paczka, dostawa we wtorek.', 64, 336, 20, 400, '#3d5a4c')
-  const by = built ? 388 : 372
-  box(64, by, 178, 54, built ? 10 : 27, built ? '#14573a' : '#1f7a52')
-  text('Kup teraz', 113, by + 34, 18, 600, '#ffffff')
+  content.heading.forEach((line, index) => write(line, 64, 210 + index * 74, 68, 700, DARK_GREEN))
+  write(content.lead, 64, 336, 20, 400, MUTED_GREEN)
+  const buttonTop = built ? 388 : 372
+  box(64, buttonTop, 178, 54, built ? 10 : 27, built ? '#14573a' : '#1f7a52')
+  context.textAlign = 'center'
+  write(content.button, 153, buttonTop + 34, 18, 600, '#ffffff')
+  context.textAlign = 'start'
 
-  box(700, 120, 436, 330, 28, '#cfe3d6')
-  c.fillStyle = '#143d2c'
-  c.beginPath()
-  c.ellipse(918, 285, 84, 118, 0.5, 0, Math.PI * 2)
-  c.fill()
-  c.strokeStyle = '#cfe3d6'
-  c.lineWidth = 9
-  c.beginPath()
-  c.moveTo(972, 186)
-  c.bezierCurveTo(890, 240, 950, 320, 866, 386)
-  c.stroke()
+  box(700, 120, 436, 330, 28, LIGHT_GREEN)
+  context.fillStyle = DARK_GREEN
+  context.beginPath()
+  context.ellipse(918, 285, 84, 118, 0.5, 0, Math.PI * 2)
+  context.fill()
+  context.strokeStyle = LIGHT_GREEN
+  context.lineWidth = 9
+  context.beginPath()
+  context.moveTo(972, 186)
+  context.bezierCurveTo(890, 240, 950, 320, 866, 386)
+  context.stroke()
 
-  const cards = [
-    ['Etiopia', 'jaśmin, brzoskwinia', '52 zł', '#f2c879'],
-    ['Kolumbia', 'karmel, jabłko', built ? '64 zł' : '48 zł', '#e39b7b'],
-    ['Brazylia', 'orzech, kakao', '39 zł', built ? '#c9a3d4' : '#9cb7d9'],
-  ]
-  cards.forEach(([name, notes, price, color], i) => {
-    const x = 64 + i * 365
+  const prices = [52, built ? 64 : 48, 39]
+  const colors = ['#f2c879', '#e39b7b', built ? '#c9a3d4' : '#9cb7d9']
+  content.coffees.forEach(({ name, taste }, index) => {
+    const x = 64 + index * 365
     box(x, 520, 342, 270, 20, '#ffffff')
-    box(x + 24, 544, 294, 120, 12, color)
-    text(name, x + 24, 706, 24, 700, '#143d2c')
-    text(notes, x + 24, 734, 16, 400, '#3d5a4c')
-    text(price, x + 228, 716, 34, 700, '#143d2c')
+    box(x + 24, 544, 294, 120, 12, colors[index])
+    write(name, x + 24, 706, 24, 700, DARK_GREEN)
+    write(taste, x + 24, 734, 16, 400, MUTED_GREEN)
+    write(content.price(prices[index]), x + 228, 716, 34, 700, DARK_GREEN)
   })
   return canvas
 }
 
-export async function loadExample(): Promise<[Picture, Picture]> {
-  await Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(`${w} 20px ${FONT}`, 'Każdy')))
+export async function loadExample(content: Messages['example']): Promise<{ before: Picture; after: Picture }> {
+  await Promise.allSettled([400, 500, 600, 700].map((weight) => document.fonts.load(`${weight} 20px ${FONT}`, 'Każdy')))
   const picture = (name: string, source: HTMLCanvasElement): Picture => ({
     name,
     source,
@@ -69,5 +71,8 @@ export async function loadExample(): Promise<[Picture, Picture]> {
     lossy: false,
     example: true,
   })
-  return [picture('Projekt.png', draw(1, false)), picture('Strona.png', draw(2, true))]
+  return {
+    before: picture(content.files.before, draw(content, 1, false)),
+    after: picture(content.files.after, draw(content, 2, true)),
+  }
 }
