@@ -1,28 +1,32 @@
 import { useEffect, useRef } from 'react'
-import type { Rect, Region } from '../engine/compare'
+import { MAX_REGIONS, type Rect, type Region, type Size } from '../engine/compare'
+import { useLanguage } from '../hooks/useLanguage'
+import { position, size } from '../i18n/format'
 import type { Result } from '../lib/comparer'
-import { position, size, text } from '../lib/text'
 import { Bitmap } from './Bitmap'
 import styles from './DifferenceList.module.scss'
 
 const MARGIN = 16
+const THUMBNAIL_SIZE: Size = { width: 264, height: 168 }
 
-function thumbnail(region: Region, w: number, h: number): Rect {
+function thumbnail(region: Region, image: Size): Rect {
   const x = Math.max(0, region.x - MARGIN)
   const y = Math.max(0, region.y - MARGIN)
   return {
     x,
     y,
-    w: Math.min(w, region.x + region.w + MARGIN) - x,
-    h: Math.min(h, region.y + region.h + MARGIN) - y,
+    width: Math.min(image.width, region.x + region.width + MARGIN) - x,
+    height: Math.min(image.height, region.y + region.height + MARGIN) - y,
   }
 }
 
 export function DifferenceList(props: {
   result: Pick<Result, 'after' | 'regions' | 'total'>
+  emptyText: string
   selected: number | null
   onSelect: (id: number) => void
 }) {
+  const { text } = useLanguage()
   const { regions, total, after } = props.result
   const list = useRef<HTMLOListElement>(null)
 
@@ -36,7 +40,7 @@ export function DifferenceList(props: {
     else if (inner.bottom > outer.bottom) box.scrollTop += inner.bottom - outer.bottom
   }, [props.selected])
 
-  if (!regions.length) return <p className={styles.none}>{text.noDifferences}</p>
+  if (!regions.length) return <p className={styles.none}>{props.emptyText}</p>
   return (
     <ol ref={list} className={styles.list}>
       {regions.map((region) => (
@@ -47,7 +51,7 @@ export function DifferenceList(props: {
             aria-pressed={props.selected === region.id}
             onClick={() => props.onSelect(region.id)}
           >
-            <Bitmap source={after} area={thumbnail(region, after.width, after.height)} />
+            <Bitmap source={after} area={thumbnail(region, after)} maxSize={THUMBNAIL_SIZE} />
             <span className={styles.number}>{region.id}</span>
             <span className={styles.data}>
               {size(region)}
@@ -56,7 +60,7 @@ export function DifferenceList(props: {
           </button>
         </li>
       ))}
-      {total > regions.length && <li className={styles.more}>{text.more(total - regions.length)}</li>}
+      {total > regions.length && <li className={styles.more}>{text.more(MAX_REGIONS, total - regions.length)}</li>}
     </ol>
   )
 }

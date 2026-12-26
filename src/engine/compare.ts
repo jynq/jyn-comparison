@@ -1,12 +1,11 @@
 import pixelmatch from 'pixelmatch'
 
-export type Rect = { x: number; y: number; w: number; h: number }
+export type Size = { width: number; height: number }
+export type Rect = Size & { x: number; y: number }
 export type Region = Rect & { id: number; pixels: number }
-export type Pixels = {
-  a: Uint8ClampedArray
-  b: Uint8ClampedArray
-  w: number
-  h: number
+export type Pixels = Size & {
+  before: Uint8ClampedArray
+  after: Uint8ClampedArray
   overlap: Rect
 }
 export type Comparison = {
@@ -18,99 +17,109 @@ export type Comparison = {
 
 export const MAX_REGIONS = 100
 const MASK_COLOR: [number, number, number] = [214, 24, 95]
-const FAINT = 0.15
-const PATCH = 4
-const CELL = 8
-const REACH = 2
-const MIN_PIXELS = 12
+const FAINT_THRESHOLD_RATIO = 0.15
+const SOLID_PATCH_SIDE = 4
+const CELL_SIDE = 8
+const JOIN_DISTANCE_IN_CELLS = 2
+const MIN_REGION_PIXELS = 12
 
 const toThreshold = (sensitivity: number) => 0.4 * Math.pow(0.02, sensitivity / 100)
 
-export function compare({ a, b, w, h, overlap }: Pixels, sensitivity: number): Comparison {
-  const ignoreMask = outside(overlap, w, h)
+export function compare({ before, after, width, height, overlap }: Pixels, sensitivity: number): Comparison {
+  const ignoreMask = maskOutside(overlap, width, height)
   const match = (threshold: number) => {
-    const out = new Uint8ClampedArray(w * h * 4)
-    pixelmatch(a, b, out, w, h, { threshold, diffMask: true, diffColor: MASK_COLOR, ignoreMask })
-    return out
+    const output = new Uint8ClampedArray(width * height * 4)
+    pixelmatch(before, after, output, width, height, { threshold, diffMask: true, diffColor: MASK_COLOR, ignoreMask })
+    return output
   }
   const threshold = toThreshold(sensitivity)
   const mask = match(threshold)
-  addSolidPatches(mask, match(threshold * FAINT), w, h)
+  addSolidPatches(mask, match(threshold * FAINT_THRESHOLD_RATIO), width, height)
 
   let changed = 0
   for (const pixel of new Uint32Array(mask.buffer)) if (pixel) changed++
-  const area = overlap.w * overlap.h
-  return { mask, ...groupRegions(mask, w, h), score: area ? 1 - changed / area : 0 }
+  const area = overlap.width * overlap.height
+  return { mask, ...groupRegions(mask, width, height), score: area ? 1 - changed / area : 0 }
 }
 
-function outside(overlap: Rect, w: number, h: number) {
-  if (overlap.w === w && overlap.h === h) return undefined
-  const ignore = new Uint8Array(w * h).fill(1)
-  for (let y = overlap.y; y < overlap.y + overlap.h; y++)
-    ignore.fill(0, y * w + overlap.x, y * w + overlap.x + overlap.w)
-  return ignore
+function maskOutside(overlap: Rect, width: number, height: number) {
+  if (overlap.width === width && overlap.height === height) return undefined
+  const ignored = new Uint8Array(width * height).fill(1)
+  for (let y = overlap.y; y < overlap.y + overlap.height; y++)
+    ignored.fill(0, y * width + overlap.x, y * width + overlap.x + overlap.width)
+  return ignored
 }
 
-// Font smoothing leaves thin traces, while a changed colour or shape leaves solid patches.
-// Faint differences therefore count only where they fill a whole patch.
-function addSolidPatches(mask: Uint8ClampedArray, faint: Uint8ClampedArray, w: number, h: number) {
-  const out = new Uint32Array(mask.buffer)
-  const weak = new Uint32Array(faint.buffer)
-  const runs = new Uint8Array(w)
-  for (let y = 0; y < h; y++) {
-    let across = 0
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x
-      runs[x] = weak[i] ? Math.min(PATCH, runs[x] + 1) : 0
-      across = runs[x] === PATCH ? across + 1 : 0
-      if (across < PATCH) continue
-      for (let py = 0; py < PATCH; py++) out.fill(weak[i], i - py * w - PATCH + 1, i - py * w + 1)
+function addSolidPatches(mask: Uint8ClampedArray, faintMask: Uint8ClampedArray, width: number, height: number) {
+  const output = new Uint32Array(mask.buffer)
+  const faint = new Uint32Array(faintMask.buffer)
+  const columnRuns = new Uint8Array(width)
+  for (let y = 0; y < height; y++) {
+    let fullColumns = 0
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x
+      columnRuns[x] = faint[index] ? Math.min(SOLID_PATCH_SIDE, columnRuns[x] + 1) : 0
+      fullColumns = columnRuns[x] === SOLID_PATCH_SIDE ? fullColumns + 1 : 0
+      if (fullColumns < SOLID_PATCH_SIDE) continue
+      for (let rowsUp = 0; rowsUp < SOLID_PATCH_SIDE; rowsUp++) {
+        const end = index - rowsUp * width + 1
+        output.fill(faint[index], end - SOLID_PATCH_SIDE, end)
+      }
     }
   }
 }
 
-export function groupRegions(mask: Uint8ClampedArray, w: number, h: number): { regions: Region[]; total: number } {
-  const marked = new Uint32Array(mask.buffer, mask.byteOffset, w * h)
-  const cols = Math.ceil(w / CELL)
-  const rows = Math.ceil(h / CELL)
-  const cells = new Uint32Array(cols * rows)
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) if (marked[y * w + x]) cells[((y / CELL) | 0) * cols + ((x / CELL) | 0)]++
+export function groupRegions(
+  mask: Uint8ClampedArray,
+  width: number,
+  height: number,
+): { regions: Region[]; total: number } {
+  const marked = new Uint32Array(mask.buffer, mask.byteOffset, width * height)
+  const columns = Math.ceil(width / CELL_SIDE)
+  const rows = Math.ceil(height / CELL_SIDE)
+  const cells = new Uint32Array(columns * rows)
+  for (let y = 0; y < height; y++) {
+    const rowStart = Math.floor(y / CELL_SIDE) * columns
+    for (let x = 0; x < width; x++) if (marked[y * width + x]) cells[rowStart + Math.floor(x / CELL_SIDE)]++
+  }
 
   const seen = new Uint8Array(cells.length)
   const found: Omit<Region, 'id'>[] = []
   for (let start = 0; start < cells.length; start++) {
     if (!cells[start] || seen[start]) continue
     seen[start] = 1
-    const queue = [start]
-    let [left, top, right, bottom, pixels] = [w, h, 0, 0, 0]
-    for (let cell = queue.pop(); cell !== undefined; cell = queue.pop()) {
-      const cx = cell % cols
-      const cy = (cell / cols) | 0
+    const pending = [start]
+    let [left, top, right, bottom, pixels] = [width, height, 0, 0, 0]
+    for (let cell = pending.pop(); cell !== undefined; cell = pending.pop()) {
+      const column = cell % columns
+      const row = Math.floor(cell / columns)
       pixels += cells[cell]
-      for (let y = cy * CELL; y < Math.min(h, (cy + 1) * CELL); y++)
-        for (let x = cx * CELL; x < Math.min(w, (cx + 1) * CELL); x++) {
-          if (!marked[y * w + x]) continue
+      for (let y = row * CELL_SIDE; y < Math.min(height, (row + 1) * CELL_SIDE); y++)
+        for (let x = column * CELL_SIDE; x < Math.min(width, (column + 1) * CELL_SIDE); x++) {
+          if (!marked[y * width + x]) continue
           left = Math.min(left, x)
           top = Math.min(top, y)
           right = Math.max(right, x)
           bottom = Math.max(bottom, y)
         }
-      for (let ny = Math.max(0, cy - REACH); ny <= Math.min(rows - 1, cy + REACH); ny++)
-        for (let nx = Math.max(0, cx - REACH); nx <= Math.min(cols - 1, cx + REACH); nx++) {
-          const next = ny * cols + nx
-          if (!cells[next] || seen[next]) continue
-          seen[next] = 1
-          queue.push(next)
+      const lastRow = Math.min(rows - 1, row + JOIN_DISTANCE_IN_CELLS)
+      const lastColumn = Math.min(columns - 1, column + JOIN_DISTANCE_IN_CELLS)
+      for (let nearRow = Math.max(0, row - JOIN_DISTANCE_IN_CELLS); nearRow <= lastRow; nearRow++)
+        for (let nearColumn = Math.max(0, column - JOIN_DISTANCE_IN_CELLS); nearColumn <= lastColumn; nearColumn++) {
+          const neighbor = nearRow * columns + nearColumn
+          if (!cells[neighbor] || seen[neighbor]) continue
+          seen[neighbor] = 1
+          pending.push(neighbor)
         }
     }
-    if (pixels >= MIN_PIXELS) found.push({ x: left, y: top, w: right - left + 1, h: bottom - top + 1, pixels })
+    if (pixels >= MIN_REGION_PIXELS)
+      found.push({ x: left, y: top, width: right - left + 1, height: bottom - top + 1, pixels })
   }
 
   const regions = found
-    .toSorted((p, q) => q.pixels - p.pixels)
+    .toSorted((first, second) => second.pixels - first.pixels)
     .slice(0, MAX_REGIONS)
-    .sort((p, q) => p.y - q.y || p.x - q.x)
-    .map((region, i) => ({ id: i + 1, ...region }))
+    .sort((first, second) => first.y - second.y || first.x - second.x)
+    .map((region, index) => ({ id: index + 1, ...region }))
   return { regions, total: found.length }
 }

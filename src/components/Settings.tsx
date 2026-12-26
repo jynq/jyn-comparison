@@ -1,20 +1,25 @@
-import { text } from '../lib/text'
+import { useState } from 'react'
+import { useLanguage } from '../hooks/useLanguage'
+import type { Shift } from '../lib/layout'
 import { Button } from './Button'
 import { Range } from './Range'
 import styles from './Settings.module.scss'
 
-type Shift = { dx: number; dy: number }
-
 function Offset(props: { label: string; value: number; onChange: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
   return (
     <label>
       {props.label}
       <input
         type="number"
         step={1}
-        value={props.value}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => props.onChange(Math.round(e.target.valueAsNumber) || 0)}
+        value={draft ?? props.value}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          props.onChange(Math.round(event.target.valueAsNumber) || 0)
+        }}
+        onBlur={() => setDraft(null)}
       />
     </label>
   )
@@ -27,6 +32,7 @@ export function Settings(props: {
   onShift: (shift: Shift) => void
   onDownload: () => void
 }) {
+  const { text } = useLanguage()
   const { shift, onShift } = props
   return (
     <div className={styles.settings}>
@@ -38,8 +44,8 @@ export function Settings(props: {
       />
       <fieldset className={styles.shift}>
         <legend>{text.shift}</legend>
-        <Offset label={text.right} value={shift.dx} onChange={(dx) => onShift({ ...shift, dx })} />
-        <Offset label={text.down} value={shift.dy} onChange={(dy) => onShift({ ...shift, dy })} />
+        <Offset label={text.right} value={shift.x} onChange={(x) => onShift({ ...shift, x })} />
+        <Offset label={text.down} value={shift.y} onChange={(y) => onShift({ ...shift, y })} />
       </fieldset>
       <Button primary onClick={props.onDownload}>
         {text.download}
