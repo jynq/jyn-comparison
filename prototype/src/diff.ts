@@ -9,8 +9,7 @@ const MIN_PIXELS = 12
 const FAINT = 0.15
 const PATCH = 4
 
-// Font smoothing leaves thin traces, a changed colour or shape leaves solid patches,
-// so faint differences count only where they fill a whole patch.
+// Faint differences count only where they fill a whole patch, which skips font smoothing traces.
 export function diffPixels(
   a: Uint8ClampedArray,
   b: Uint8ClampedArray,

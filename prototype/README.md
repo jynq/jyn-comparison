@@ -1,8 +1,6 @@
-# jyn-comparison: prototyp
+# jyn-comparison prototype
 
-Kod do wglądu, nie wchodzi do aplikacji. Wybrany został układ B. Odpowiada na pytanie: jak ma wyglądać porównywarka „przed i po”?
-
-Trzy układy na jednej stronie, przełączane przez `?variant=A`, `B` lub `C`.
+Throwaway reference code, not part of the app. It compared three layouts of the before and after page (`?variant=A`, `B` or `C`); B was chosen.
 
 ```bash
 cd prototype

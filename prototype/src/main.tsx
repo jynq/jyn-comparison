@@ -1,4 +1,3 @@
-// PROTOTYPE, throwaway. Three layouts of the comparison page, switchable via ?variant=A|B|C.
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { example } from './example'
