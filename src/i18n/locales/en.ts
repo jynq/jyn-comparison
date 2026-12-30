@@ -19,6 +19,7 @@ export const en: Messages = {
   emptySlot: 'Add an image',
   clear: 'Clear',
   home: 'JYN, home page',
+  rights: 'All rights reserved.',
   toDark: 'Switch to dark theme',
   toLight: 'Switch to light theme',
   view: 'View',
