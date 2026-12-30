@@ -65,6 +65,7 @@ export const pl = {
     heading: ['Kawa palona', 'w tym tygodniu'],
     lead: 'Trzy ziarna, jedna paczka, dostawa we wtorek.',
     button: 'Kup teraz',
+    badge: 'Nowość',
     coffees: [
       { name: 'Etiopia', taste: 'jaśmin, brzoskwinia' },
       { name: 'Kolumbia', taste: 'karmel, jabłko' },

@@ -65,6 +65,7 @@ export const en: Messages = {
     heading: ['Coffee roasted', 'this week'],
     lead: 'Three beans, one parcel, delivered on Tuesday.',
     button: 'Buy now',
+    badge: 'New',
     coffees: [
       { name: 'Ethiopia', taste: 'jasmine, peach' },
       { name: 'Colombia', taste: 'caramel, apple' },
