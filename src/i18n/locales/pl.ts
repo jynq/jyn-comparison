@@ -16,6 +16,7 @@ export const pl = {
   emptySlot: 'Dodaj obraz',
   clear: 'Wyczyść',
   home: 'JYN, strona główna',
+  rights: 'Wszelkie prawa zastrzeżone.',
   toDark: 'Włącz ciemny motyw',
   toLight: 'Włącz jasny motyw',
   view: 'Widok',

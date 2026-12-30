@@ -6,7 +6,7 @@ import styles from './Header.module.scss'
 export function Brand() {
   const { text } = useLanguage()
   return (
-    <a className={styles.brand} href="https://jyn.com.pl" aria-label={text.home}>
+    <a className={styles.brand} href="https://jyn.com.pl/" aria-label={text.home}>
       <span>&lt;</span>JYN<span>/&gt;</span>
     </a>
   )

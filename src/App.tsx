@@ -3,6 +3,7 @@ import styles from './App.module.scss'
 import { Button } from './components/Button'
 import { DifferenceList } from './components/DifferenceList'
 import { Brand, LanguageSwitch, ThemeToggle } from './components/Header'
+import { Rights } from './components/Rights'
 import { Settings } from './components/Settings'
 import { Slots } from './components/Slots'
 import { Stage, type Focus } from './components/Stage'
@@ -124,6 +125,7 @@ export function App() {
               </Button>
             )}
             <p className={styles.privacy}>{text.privacy}</p>
+            <Rights />
           </div>
         )}
       </main>
@@ -149,6 +151,7 @@ export function App() {
             onShift={setShift}
             onDownload={download}
           />
+          <Rights />
         </aside>
       )}
     </div>
